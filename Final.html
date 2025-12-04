@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User-Friendly Web Assistance System</title>
+    <!-- Import Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Set default font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        :root {
+            --sidebar-width: 340px; /* Sidebar width */
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: margin-left 0.3s ease;
+            overflow-x: hidden; /* Prevent horizontal scrollbar */
+        }
+
+        /* Body style when sidebar is open */
+        .sidebar-open .main-content {
+            margin-left: var(--sidebar-width);
+            width: calc(100% - var(--sidebar-width));
+        }
+
+        /* Sidebar itself */
+        #sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: var(--sidebar-width);
+            background-color: #0E1629;
+            color: #FFFFFF;
+            padding: 1rem;
+            box-shadow: 4px 0 8px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            overflow-y: auto; /* Allow sidebar content to scroll */
+        }
+
+        /* Style when sidebar is closed */
+        .sidebar-closed #sidebar {
+            transform: translateX(calc(-1 * var(--sidebar-width)));
+        }
+
+        /* Main content area, simulating a third-party webpage */
+        .main-content {
+            transition: margin-left 0.3s ease, width 0.3s ease;
+            min-height: 100vh;
+        }
+        .sidebar-closed .main-content {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        /* --- History Grid Full-Screen Modal Style --- */
+        #history-grid-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #f7f7f7; /* Light gray background for clarity */
+            z-index: 1002; /* Ensure it's above the sidebar */
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* Floating open button (Revised for better readability) */
+        #open-sidebar-btn {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 999;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            
+            /* INCREASED SIZE AND IMPROVED LAYOUT */
+            width: 120px; /* Wider button (was 100px) */
+            height: 100px; /* Taller button (was 80px) */
+            padding: 0.5rem 0.5rem; 
+            border-radius: 0 0.5rem 0.5rem 0;
+            text-align: center;
+            line-height: 1.2;
+            white-space: normal;
+            font-size: 1rem; /* Increased font size for clarity (was 0.875rem) */
+            display: flex; /* Use flexbox to easily center content */
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* General button styling */
+        .tool-button {
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .tool-button:hover {
+            transform: translateY(-1px);
+        }
+
+        /* Page thumbnail style */
+        .page-thumbnail {
+            width: 100px;
+            height: 60px;
+            overflow: hidden;
+            border: 2px solid #D1D5DB;
+            background-size: cover;
+            background-position: center;
+            border-radius: 0.5rem;
+        }
+        
+        /* Magnified cursor mode style: Fixed with high-contrast, standard arrow */
+        .magnified-cursor, .magnified-cursor * {
+            /* Defines a large, white-filled cursor with a thick black border (64x64 size) */
+            /* Using a classic mouse pointer shape for maximum recognition */
+            /* SVG path updated to resemble a standard arrow more closely */
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><path d="M 3 2 L 3 26 L 8 20 L 11 29 L 14 28 L 11 19 L 19 19 Z" fill="%23FFFFFF" stroke="%23000000" stroke-width="2.5"/></svg>'), crosshair !important;
+        }
+
+
+
+        /* History grid card style */
+        .history-grid-item {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .history-grid-item:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Hidden and shown view */
+        .hidden-view {
+            display: none;
+        }
+
+    </style>
+</head>
+<!-- Default sidebar is closed, main content occupies the whole screen -->
+<body class="bg-gray-50 sidebar-closed"> 
+
+    <!-- Sidebar main (Assistance Tools) -->
+    <div id="sidebar">
+        <!-- Sidebar top tools -->
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="sidebar-title" class="text-xl font-bold text-indigo-300">Assistance Control Center</h2>
+            <button id="toggle-sidebar-btn-internal" class="tool-button bg-gray-700 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg text-sm">
+                Hide Sidebar
+            </button>
+        </div>
+
+        <!-- Main Assistance Tools View -->
+        <div id="sidebar-main-view" class="space-y-4">
+            <!-- Navigation and Assistance Functions -->
+            <div class="grid grid-cols-3 gap-2 pb-4 border-b border-gray-700">
+                <!-- Home button placed on the far left -->
+                <button id="home-btn" class="tool-button bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 rounded-lg text-sm">Home</button>
+                <button id="back-btn" class="tool-button bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 rounded-lg text-sm">Back</button>
+                <button id="forward-btn" class="tool-button bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 rounded-lg text-sm">Forward</button>
+            </div>
+            
+            <!-- Accessibility Tools -->
+            <div class="space-y-2 pb-4 border-b border-gray-700">
+                <p class="text-indigo-300 text-sm mb-1">Text & Cursor Assistance:</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="increase-text-btn" class="tool-button bg-green-500 hover:bg-green-600 text-white font-semibold py-2 rounded-lg text-sm">Increase Text A+</button>
+                    <button id="decrease-text-btn" class="tool-button bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-lg text-sm">Decrease Text A-</button>
+                </div>
+                <button id="toggle-cursor-mode-btn" class="tool-button w-full bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 rounded-lg text-sm">
+                    Toggle Cursor Magnification Mode
+                </button>
+            </div>
+
+            <!-- View History Button (Triggers Full-Screen Mode) -->
+            <div class="pt-4">
+                 <p class="text-indigo-300 text-sm mb-1">History:</p>
+                <button id="view-history-grid-btn" class="tool-button w-full bg-purple-500 hover:bg-purple-600 text-white font-semibold py-3 rounded-lg text-base">
+                    View History
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Floating Open Button (Visible when sidebar is closed) -->
+    <button id="open-sidebar-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-xs">
+        Assistance <br> Center
+    </button>
+
+    <!-- Main Content Area (Assistance Function Usage Guide) -->
+    <div id="main-content" class="p-8">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-4xl font-bold text-center mb-10 text-gray-800">Welcome to the User-Friendly Web Assistance System</h1>
+            
+            <p class="text-xl font-medium text-center mb-12 text-indigo-600">This system aims to eliminate the "feeling of being lost" and "anxiety" you may experience while browsing, helping you use the Internet with greater confidence.</p>
+
+            <h2 id="sample-title" class="text-3xl font-semibold mb-6 text-gray-700 border-b pb-2">Function Usage Guide</h2>
+            <div class="space-y-8 text-gray-600">
+                <!-- Module 1: Sidebar Toggle -->
+                <div class="p-4 bg-white shadow-lg rounded-lg border-l-4 border-indigo-500">
+                    <h3 class="text-2xl font-bold mb-3 text-indigo-700">1. Opening and Hiding the Assistance Center</h3>
+                    <p class="text-lg">"Open": If the sidebar on the left is hidden, click the "Open Assistance Center" button on the left edge of the screen.</p>
+                    <p class="text-lg">"Hide": If you want to focus on the webpage content, click the "Hide Sidebar" button at the top of the sidebar; the sidebar will temporarily retract.</p>
+                </div>
+                
+                <!-- Module 2: Navigation and Safety -->
+                <div class="p-4 bg-white shadow-lg rounded-lg border-l-4 border-green-500">
+                    <h3 class="text-2xl font-bold mb-3 text-green-700">2. Web Navigation (Never Get Lost)</h3>
+                    <p class="text-lg">When you feel lost, use the navigation buttons in the sidebar:</p>
+                    <ul class="list-disc list-inside ml-4 space-y-2 text-lg">
+                        <li>"Home": Quickly return to the starting point, making you feel secure.</li>
+                        <li>"Back" / "Forward": Precisely control your web browsing steps, eliminating anxiety over mistakes.</li>
+                    </ul>
+                </div>
+
+                <!-- Module 3: Visual Assistance -->
+                <div class="p-4 bg-white shadow-lg rounded-lg border-l-4 border-yellow-500">
+                    <h3 class="text-2xl font-bold mb-3 text-yellow-700">3. Visual Assistance Tools</h3>
+                    <p class="text-lg">All functions use clear Chinese text buttons; please feel free to click:</p>
+                    <ul class="list-disc list-inside ml-4 space-y-2 text-lg">
+                        <li>"Increase Text A+" / "Decrease Text A-": Allows you to adjust webpage text size for reading comfort.</li>
+                        <li>"Enable Cursor Magnification Mode": When enabled, your mouse cursor becomes larger and more prominent, helping you find your focus easily and avoid misclicks.</li>
+                    </ul>
+                </div>
+                
+                <!-- Module 4: Memory Recall -->
+                <div class="p-4 bg-white shadow-lg rounded-lg border-l-4 border-purple-500">
+                    <h3 class="text-2xl font-bold mb-3 text-purple-700">4. History (Never Worry About Losing a Page)</h3>
+                    <p class="text-lg">
+                        When you are unsure what you were doing last, click the "View History" button in the sidebar.
+                        <br>
+                        The system will display your recently visited pages full-screen. Each card has clear "images" and "titles". When you click a card, the system will first pop up a "confirmation prompt" to ensure your operation is safe.
+                        <br>
+                        When you are finished viewing, click "Return to Main Assistance" to restore the current webpage.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- --- History Grid Full-Screen Modal (Full-Screen Modal) --- -->
+    <div id="history-grid-modal" class="hidden">
+        <div class="max-w-7xl mx-auto h-full flex flex-col">
+            <!-- Modal Top Control Area -->
+            <div class="flex justify-between items-center py-4 px-2 border-b-2 border-gray-300">
+                <button id="back-from-grid-btn" class="tool-button bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-lg text-lg">
+                    Return to Main Assistance
+                </button>
+                <h3 class="text-3xl font-extrabold text-gray-800">History</h3>
+                <!-- Right placeholder to maintain center alignment -->
+                <div class="w-[180px]"></div> 
+            </div>
+            
+            <!-- History Records Grid Container -->
+            <div id="history-grid-container" class="flex-grow pt-8 pb-10 overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+                    <!-- History items will be rendered here -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- --- Navigation Confirmation Prompt Modal (New Feature) --- -->
+    <div id="navigation-confirm-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[1004]">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-lg w-11/12">
+            <h3 class="text-2xl font-bold mb-4 text-blue-600">Page Navigation Confirmation</h3>
+            <p class="text-xl text-gray-700 mb-6">Navigating to: <strong id="nav-target-title" class="text-indigo-600"></strong></p>
+            <p class="text-base text-gray-500 mb-6">Please confirm that you wish to continue visiting this page.</p>
+            <div class="flex justify-end space-x-4">
+                <button id="cancel-navigation-btn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-3 px-6 rounded-lg text-lg">
+                    Cancel
+                </button>
+                <button id="confirm-navigation-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg text-lg">
+                    Confirm Navigation
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal (Default Hidden) -->
+    <div id="delete-confirm-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[1003]">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-lg w-11/12">
+            <h3 class="text-2xl font-bold mb-4 text-red-600">⚠️ Confirm Deletion</h3>
+            <p class="text-xl text-gray-700 mb-6">Are you sure you want to permanently delete this history record? This action cannot be undone.</p>
+            <div class="flex justify-end space-x-4">
+                <button id="cancel-delete-btn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-3 px-6 rounded-lg text-lg">
+                    Cancel
+                </button>
+                <button id="confirm-delete-btn" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-3 px-6 rounded-lg text-lg">
+                    Confirm Deletion
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. State and Initial Data ---
+        const SIDEBAR_WIDTH = 340; // Sidebar width, consistent with CSS
+        let isCursorModeEnabled = false;
+        let currentTextSize = 18;
+        let pageToDeleteId = null; 
+        let pageToNavigateTitle = null; // Used to store the title of the page being navigated to
+
+        // Simulate recent pages data (8 records total)
+        let recentPages = [
+            { id: 1, title: 'BBC News - Sports Channel', time: '2025/11/25 10:30', imageUrl: 'https://placehold.co/400x250/B40000/FFFFFF?text=BBC+Sport' },
+            { id: 2, title: 'M&S Online Shopping - 30% OFF Sale!', time: '2025/11/24 18:45', imageUrl: 'https://placehold.co/400x250/1E88E5/FFFFFF?text=M%26S+Shop' },
+            { id: 3, title: 'PDF Practical Information Test File', time: '2025/11/24 15:10', imageUrl: 'https://placehold.co/400x250/8E24AA/FFFFFF?text=PDF+Info' },
+            { id: 4, title: 'Travel Holiday Discount Information', time: '2025/11/23 12:00', imageUrl: 'https://placehold.co/400x250/00796B/FFFFFF?text=Holidays' },
+            { id: 5, title: 'Weather Forecast and Living Index', time: '2025/11/23 09:15', imageUrl: 'https://placehold.co/400x250/FDD835/000000?text=Weather' },
+            { id: 6, title: 'Family Photo Backup Center', time: '2025/11/22 17:00', imageUrl: 'https://placehold.co/400x250/7CB342/FFFFFF?text=Photos' },
+            // UK Hospital record (Modified)
+            { id: 7, title: 'Premier League Latest Scores and Schedule', time: '2025/11/26 13:40', imageUrl: 'https://placehold.co/400x250/3498DB/FFFFFF?text=Football+Scores' }, 
+            { id: 8, title: 'Royal London Hospital Online Booking', time: '2025/11/26 11:20', imageUrl: 'https://placehold.co/400x250/9B59B6/FFFFFF?text=Hospital+Appointment' }
+        ];
+
+        // --- 2. Element Retrieval ---
+        const body = document.body;
+        const mainContent = document.getElementById('main-content');
+        const openSidebarBtn = document.getElementById('open-sidebar-btn');
+        const toggleInternalBtn = document.getElementById('toggle-sidebar-btn-internal');
+        
+        const increaseTextBtn = document.getElementById('increase-text-btn');
+        const decreaseTextBtn = document.getElementById('decrease-text-btn');
+        const sampleTitle = document.getElementById('sample-title');
+        
+        const toggleCursorModeBtn = document.getElementById('toggle-cursor-mode-btn');
+        
+        const deleteConfirmModal = document.getElementById('delete-confirm-modal');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+
+        // View Toggle Elements
+        const viewHistoryGridBtn = document.getElementById('view-history-grid-btn');
+        const historyGridModal = document.getElementById('history-grid-modal');
+        const backFromGridBtn = document.getElementById('back-from-grid-btn');
+        const historyGridContainer = document.getElementById('history-grid-container').querySelector('.grid'); // Get grid container
+        
+        // Navigation Confirmation Modal Elements
+        const navigationConfirmModal = document.getElementById('navigation-confirm-modal');
+        const navTargetTitle = document.getElementById('nav-target-title');
+        const confirmNavigationBtn = document.getElementById('confirm-navigation-btn');
+        const cancelNavigationBtn = document.getElementById('cancel-navigation-btn');
+
+
+        // --- 3. Core Functionality Functions ---
+
+        /** Toggles the display/hide state of the sidebar */
+        function toggleSidebar() {
+            const isOpen = body.classList.contains('sidebar-open');
+            if (isOpen) {
+                // Close sidebar
+                body.classList.remove('sidebar-open');
+                body.classList.add('sidebar-closed');
+                openSidebarBtn.classList.remove('hidden');
+            } else {
+                // Open sidebar
+                body.classList.remove('sidebar-closed');
+                body.classList.add('sidebar-open');
+                openSidebarBtn.classList.add('hidden');
+            }
+        }
+
+        /** Shows the History Grid View (Full-Screen Modal) */
+        function showHistoryGridView() {
+            // Hide all main interface elements (sidebar and floating button)
+            body.classList.remove('sidebar-open');
+            body.classList.add('sidebar-closed');
+            openSidebarBtn.classList.add('hidden');
+            
+            // Show full-screen modal
+            historyGridModal.classList.remove('hidden');
+            
+            // Render the grid
+            renderRecentPagesGrid(); 
+        }
+
+        /** Hides the History Grid View and restores the main interface */
+        function hideHistoryGridView() {
+            historyGridModal.classList.add('hidden');
+            // Restore sidebar to default open state
+            body.classList.remove('sidebar-closed');
+            body.classList.add('sidebar-open');
+            openSidebarBtn.classList.add('hidden'); // Ensure floating button is hidden
+        }
+
+        /** Renders the History Grid View */
+        function renderRecentPagesGrid() {
+            historyGridContainer.innerHTML = ''; // Clear container
+            
+            if (recentPages.length === 0) {
+                 historyGridContainer.innerHTML = '<p class="text-gray-600 text-center py-8 text-xl col-span-full">No history records available.</p>';
+                return;
+            }
+
+            recentPages.forEach(page => {
+                const item = document.createElement('div');
+                // Bind click event to the entire card
+                item.setAttribute('data-page-title', page.title);
+                item.className = 'history-grid-item bg-white p-4 rounded-xl shadow-lg border border-gray-200';
+                
+                item.innerHTML = `
+                    <div class="w-full h-40 rounded-lg mb-3" style="background-image: url('${page.imageUrl}'); background-size: cover; background-position: center;"></div>
+                    <h4 class="text-xl font-bold text-gray-800 mb-1" title="${page.title}">${page.title}</h4>
+                    <p class="text-sm text-gray-500 mb-3">Last Visited: ${page.time}</p>
+                    <button data-page-id="${page.id}" class="delete-grid-btn mt-2 w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-lg text-lg">
+                        Delete Record
+                    </button>
+                `;
+                
+                historyGridContainer.appendChild(item);
+            });
+
+            // Must bind events after rendering
+
+            // 1. Bind delete button events
+            document.querySelectorAll('.delete-grid-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.stopPropagation(); // Prevent event bubbling to card click
+                    const id = parseInt(e.currentTarget.getAttribute('data-page-id'));
+                    openModal(id);
+                });
+            });
+            
+            // 2. Bind card navigation events
+            document.querySelectorAll('.history-grid-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    // Do not trigger navigation confirmation if the click came from the delete button
+                    if (!e.target.classList.contains('delete-grid-btn')) {
+                         const title = e.currentTarget.getAttribute('data-page-title');
+                         openNavigationConfirmModal(title);
+                    }
+                });
+            });
+        }
+
+
+        /** Adjusts the font size of the main content area */
+        function updateTextSize(direction) {
+            if (direction === 'increase' && currentTextSize < 24) {
+                currentTextSize += 2;
+            } else if (direction === 'decrease' && currentTextSize > 14) {
+                currentTextSize -= 2;
+            }
+            
+            // Apply to all main text elements
+            const mainContentText = mainContent.querySelectorAll('p, h3, ul, li');
+            mainContentText.forEach(el => {
+                el.style.fontSize = `${currentTextSize}px`;
+            });
+            // Adjust h2 titles, maintaining relative size
+            const mainContentH2 = mainContent.querySelectorAll('h2');
+             mainContentH2.forEach(el => {
+                el.style.fontSize = `${currentTextSize + 4}px`;
+            });
+
+            // Keep the main title font size stable to maintain layout stability
+            sampleTitle.style.fontSize = `${currentTextSize + 10}px`; 
+        }
+
+        /** Toggles the cursor magnification mode */
+        function toggleCursorMode() {
+            isCursorModeEnabled = !isCursorModeEnabled;
+            // The class toggle should force the new cursor style globally
+            body.classList.toggle('magnified-cursor', isCursorModeEnabled);
+            
+            // Update button text and style, providing system status feedback
+            if (isCursorModeEnabled) {
+                toggleCursorModeBtn.textContent = 'Disable Cursor Magnification Mode';
+                toggleCursorModeBtn.classList.replace('bg-gray-500', 'bg-green-700');
+            } else {
+                toggleCursorModeBtn.textContent = 'Toggle Cursor Magnification Mode';
+                toggleCursorModeBtn.classList.replace('bg-green-700', 'bg-gray-500');
+            }
+        }
+        
+        // --- Navigation Confirmation Modal Functions ---
+
+        /** Opens the navigation confirmation dialog */
+        function openNavigationConfirmModal(title) {
+            pageToNavigateTitle = title;
+            navTargetTitle.textContent = title;
+            navigationConfirmModal.classList.remove('hidden');
+        }
+
+        /** Closes the navigation confirmation dialog */
+        function closeNavigationConfirmModal() {
+            navigationConfirmModal.classList.add('hidden');
+            pageToNavigateTitle = null;
+        }
+
+        /** Confirms and executes the navigation action */
+        function confirmNavigation() {
+            console.log(`Navigation Confirmed: User confirmed navigation to page: ${pageToNavigateTitle}`);
+            
+            // Simulate navigation to the target page
+            // NOTE: Using alert() for demonstration, as requested by previous logic.
+            alert(`Navigating to: ${pageToNavigateTitle}`); 
+            
+            // Close modal and restore main view
+            closeNavigationConfirmModal();
+            hideHistoryGridView();
+        }
+        
+        // --- Delete Confirmation Modal Functions ---
+
+        /** Opens the delete confirmation dialog */
+        function openModal(id) {
+            pageToDeleteId = id;
+            deleteConfirmModal.classList.remove('hidden');
+        }
+
+        /** Closes the delete confirmation dialog */
+        function closeModal() {
+            deleteConfirmModal.classList.add('hidden');
+            pageToDeleteId = null;
+        }
+
+        /** Actually executes the delete action */
+        function deletePage() {
+            if (pageToDeleteId !== null) {
+                // Filter out the page with the ID to be deleted
+                recentPages = recentPages.filter(page => page.id !== pageToDeleteId);
+                
+                closeModal();
+                // Re-render, keeping the user in grid mode
+                if (!historyGridModal.classList.contains('hidden')) {
+                    renderRecentPagesGrid(); 
+                }
+            }
+        }
+
+        // --- 4. Event Listeners ---
+
+        // Sidebar/Floating button toggle
+        openSidebarBtn.addEventListener('click', toggleSidebar);
+        toggleInternalBtn.addEventListener('click', toggleSidebar);
+        
+        // View toggle
+        viewHistoryGridBtn.addEventListener('click', showHistoryGridView);
+        backFromGridBtn.addEventListener('click', hideHistoryGridView);
+
+        // Text adjustment
+        increaseTextBtn.addEventListener('click', () => updateTextSize('increase'));
+        decreaseTextBtn.addEventListener('click', () => updateTextSize('decrease'));
+        
+        // Cursor mode toggle
+        toggleCursorModeBtn.addEventListener('click', toggleCursorMode);
+        
+        // Delete operations
+        confirmDeleteBtn.addEventListener('click', deletePage);
+        cancelDeleteBtn.addEventListener('click', closeModal);
+        
+        // Navigation confirmation operations
+        confirmNavigationBtn.addEventListener('click', confirmNavigation);
+        cancelNavigationBtn.addEventListener('click', closeNavigationConfirmModal);
+        
+        // Simulate navigation button click feedback
+        document.getElementById('home-btn').addEventListener('click', () => console.log('Navigation: Executing Home action'));
+        document.getElementById('back-btn').addEventListener('click', () => console.log('Navigation: Executing Back action'));
+        document.getElementById('forward-btn').addEventListener('click', () => console.log('Navigation: Executing Forward action'));
+
+        // --- 5. Initialization ---
+        window.onload = function() {
+            // Initialize font size on first load
+            updateTextSize(null); 
+            // Default sidebar is closed, main content occupies the whole screen
+            openSidebarBtn.classList.remove('hidden');
+        };
+    </script>
+</body>
+</html>
